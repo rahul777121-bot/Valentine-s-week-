@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Hand Tracked Digital Heart ❤️</title>
+
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: black;
+    }
+
+    video {
+      position: absolute;
+      width: 100vw;
+      height: 100vh;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+
+    canvas {
+      position: absolute;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+    }
+
+    .hint {
+      position: fixed;
+      bottom: 20px;
+      width: 100%;
+      text-align: center;
+      color: white;
+      font-family: Arial, sans-serif;
+      opacity: 0.8;
+      font-size: 14px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <video id="video" autoplay playsinline></video>
+  <canvas id="canvas"></canvas>
+
+  <div class="hint">
+    ✋ Move hand • 🤏 Pinch to resize • ⬆️⬇️ Change color
+  </div>
+
+  <!-- MediaPipe -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+
+  <script>
+    const video = document.getElementById("video");
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    // Draw Heart
+    function drawHeart(x, y, size, color) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(size, size);
+      ctx.fillStyle = color;
+
+      ctx.beginPath();
+      ctx.moveTo(0, -10);
+      ctx.bezierCurveTo(-10, -20, -30, -5, 0, 20);
+      ctx.bezierCurveTo(30, -5, 10, -20, 0, -10);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    // MediaPipe Hands
+    const hands = new Hands({
+      locateFile: (file) =>
+        `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`,
+    });
+
+    hands.setOptions({
+      maxNumHands: 1,
+      minDetectionConfidence: 0.7,
+      minTrackingConfidence: 0.7,
+    });
+
+    hands.onResults((results) => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (results.multiHandLandmarks.length > 0) {
+        const hand = results.multiHandLandmarks[0];
+
+        // Palm position
+        const palm = hand[0];
+        const x = palm.x * canvas.width;
+        const y = palm.y * canvas.height;
+
+        // Finger distance (thumb + index)
+        const thumb = hand[4];
+        const index = hand[8];
+
+        const distance = Math.hypot(
+          thumb.x - index.x,
+          thumb.y - index.y
+        );
+
+        // Size control
+        const size = Math.min(Math.max(distance * 6, 0.4), 1.5);
+
+        // Color control (vertical movement)
+        const red = Math.floor(255 * palm.y);
+        const blue = Math.floor(255 * (1 - palm.y));
+        const color = `rgb(${red}, 60, ${blue})`;
+
+        drawHeart(x, y, size * 2, color);
+      }
+    });
+
+    // Camera
+    const camera = new Camera(video, {
+      onFrame: async () => {
+        await hands.send({ image: video });
+      },
+      width: 1280,
+      height: 720,
+    });
+
+    camera.start();
+  </script>
+
+</body>
+</html>
